@@ -1,0 +1,107 @@
+name: Youtube
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "Enter the Youtube Video URL"
+        required: true
+        default: "https://www.youtube.com/watch?v="
+      mode:
+        description: "Select Download Type"
+        required: true
+        type: choice
+        options:
+          - Video
+          - Audio
+        default: Video
+      use_proxy:
+        description: "Use Proxy"
+        required: true
+        type: choice
+        options:
+          - True
+          - False
+        default: True
+      compress:
+        description: "Compress"
+        required: true
+        type: choice
+        options:
+          - True
+          - False
+        default: True
+      fav_proxy:
+        description: "Enter your fav_proxy or leave blank (Optional)"
+        required: false
+        default: ""
+      start_time:
+        description: "Start time (Optional)"
+        required: false
+        default: "00:00"
+      end_time:
+        description: "End time (Optional)"
+        required: false
+        default: "00:00"
+      quality:
+        description: "Select the Video Quality"
+        type: choice
+        options:
+          - 144
+          - 240
+          - 360
+          - 480
+          - 720
+          - 1080
+        required: true
+        default: 360
+
+jobs:
+  yt-dlp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }} 
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: lts
+
+      - name: Install dependencies
+        run: pip install yt-dlp yt-dlp-ejs requests && sudo apt-get install -y ffmpeg proxychains4 && sudo chown $USER /etc/proxychains4.conf
+
+      - name: Run download script
+        run: python script/youtube.py
+        env:
+          VIDEO_ID: ${{ github.event.inputs.video_id }}
+          QUALITY: ${{ github.event.inputs.quality }}
+          FAV_PROXY: ${{ github.event.inputs.fav_proxy }}
+
+          START_TIME: ${{ github.event.inputs.start_time }}
+          END_TIME: ${{ github.event.inputs.end_time }}
+
+          MODE: ${{ github.event.inputs.mode }}
+          USE_PROXY: ${{ github.event.inputs.use_proxy }}
+          COMPRESS: ${{ github.event.inputs.compress }}
+
+          PYTHONUNBUFFERED: 1
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+
+      - name: Add and Commit Video
+        run: |
+          git add *.tar.xz*
+          git commit -m "Add website screenshot [skip ci]" || echo "Nothing to commit"
+          git push --force origin HEAD:Youtube
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
